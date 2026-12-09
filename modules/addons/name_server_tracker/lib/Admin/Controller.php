@@ -208,7 +208,7 @@ em { color: #777; }
             return $this->errorHtml('Please enter a valid nameserver, IP address, and server hostname.');
         }
 
-        $now = \Carbon\Carbon::now();
+        $now = date('Y-m-d H:i:s');
         $id = Capsule::table('mod_name_server_tracker')->insertGetId(array(
             'nameserver' => $nameServer,
             'ip' => $ip,

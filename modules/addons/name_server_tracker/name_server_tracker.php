@@ -20,6 +20,57 @@ if (!defined("WHMCS")) {
 }
 
 /**
+ * Write useful exception diagnostics to the WHMCS Activity Log without
+ * recording request bodies, CSRF tokens, or other submitted form data.
+ */
+if (!function_exists('name_server_tracker_log_exception')) {
+    function name_server_tracker_log_exception($exception, $action)
+    {
+        if (!$exception instanceof \Throwable) {
+            return;
+        }
+
+        $parts = array();
+        $current = $exception;
+        $depth = 0;
+
+        // Include chained exceptions, but cap the depth to avoid oversized logs.
+        while ($current instanceof \Throwable && $depth < 5) {
+            $message = preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string) $current->getMessage());
+            $message = trim($message);
+            if (strlen($message) > 1200) {
+                $message = substr($message, 0, 1200) . '... [truncated]';
+            }
+
+            $parts[] = sprintf(
+                '%s: %s (file: %s, line: %d)',
+                get_class($current),
+                $message !== '' ? $message : '[no exception message]',
+                $current->getFile(),
+                $current->getLine()
+            );
+
+            $current = $current->getPrevious();
+            $depth++;
+        }
+
+        $entry = 'Name Server Tracker: action "' . preg_replace('/[^a-zA-Z0-9_-]/', '', (string) $action) . '" failed. ' .
+            implode(' | Previous exception: ', $parts);
+
+        if (function_exists('logActivity')) {
+            try {
+                logActivity($entry);
+                return;
+            } catch (\Throwable $loggingException) {
+                // Fall through to the PHP error log if WHMCS logging itself fails.
+            }
+        }
+
+        error_log($entry);
+    }
+}
+
+/**
  * Define addon module configuration parameters.
  *
  * Includes a number of required system fields including name, description,
@@ -139,6 +190,7 @@ function name_server_tracker_activate(){
             'description' => 'Module activated and database table created.',
         ];
     } catch (\Throwable $e) {
+        name_server_tracker_log_exception($e, 'activate');
         return [
             // Supported values here include: success, error or info
             'status' => "error",
@@ -227,10 +279,8 @@ function name_server_tracker_output($vars)
     try {
         echo $dispatcher->dispatch($action, $vars);
     } catch (\Throwable $e) {
-        // Do not disclose exception details or request data in the admin interface.
-        if (function_exists('logActivity')) {
-            logActivity('Name Server Tracker: an administrative action failed.');
-        }
+        // Keep diagnostic details in the admin-only Activity Log, not in the UI.
+        name_server_tracker_log_exception($e, $action !== '' ? $action : 'index');
         echo '<div class="errorbox"><strong>The requested operation could not be completed. Please check the WHMCS activity log.</strong></div>';
     }
 }
