@@ -127,6 +127,12 @@ class Controller
 
             foreach ($nameServers as $nameServer) {
                 $nameHtml = $this->e($nameServer[0]);
+                // DataTables uses data-order for sorting, avoiding lexicographic
+                // ordering of nameserver labels such as ns1, ns5, ns10, ns100.
+                $nameServerSortOrder = $this->nameserverNumber($nameServer[0]);
+                if ($nameServerSortOrder === PHP_INT_MAX) {
+                    $nameServerSortOrder = 2147483647;
+                }
                 $ipHtml = $this->e($nameServer[1]);
                 $hostHtml = $this->e($hostname);
                 if ($itemUrl !== '') {
@@ -142,7 +148,7 @@ class Controller
                         '<button type="submit" class="btn btn-link btn-xs" aria-label="Delete entry">' .
                         '<i class="fas fa-trash-alt" aria-hidden="true"></i></button></form>';
                 }
-                $rows .= '<tr><td>' . $nameHtml . $deleteAction . '</td><td>' . $ipHtml .
+                $rows .= '<tr><td data-order="' . (int) $nameServerSortOrder . '">' . $nameHtml . $deleteAction . '</td><td>' . $ipHtml .
                     '</td><td>' . $hostHtml . '</td><td class="clientid" data-client-id="' .
                     $userId . '">' . $clientInfo . '</td><td class="organization">' .
                     $companyHtml . '</td></tr>';
@@ -214,7 +220,6 @@ em { color: #777; }
             'ip' => $ip,
             'server_hostname' => $hostname,
             'created_at' => $now,
-            'updated_at' => $now,
         ));
 
         if (!$id) {
