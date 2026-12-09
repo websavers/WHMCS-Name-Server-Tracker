@@ -45,7 +45,7 @@ function name_server_tracker_config(){
         // Default language
         'language' => 'english',
         // Version number
-        'version' => '1.0',
+        'version' => '1.1.0',
         'fields' => [
             // a text field type allows for single line text input
             'nsdomain' => [
@@ -138,11 +138,11 @@ function name_server_tracker_activate(){
             'status' => 'success',
             'description' => 'Module activated and database table created.',
         ];
-    } catch (\Exception $e) {
+    } catch (\Throwable $e) {
         return [
             // Supported values here include: success, error or info
             'status' => "error",
-            'description' => 'Unable to create mod_name_server_tracker: ' . $e->getMessage(),
+            'description' => 'Unable to create the module database table. Check the WHMCS activity log and server error log.',
         ];
     }
 }
@@ -199,20 +199,9 @@ function name_server_tracker_deactivate(){
  *
  * @return void
  */
-function name_server_tracker_upgrade($vars){
-    $currentlyInstalledVersion = $vars['version'];
-
-    /// Perform SQL schema changes required by the upgrade to version 1.1 of your module
-    if ($currentlyInstalledVersion < 1.1) {
-      /*
-        $schema = Capsule::schema();
-        // Alter the table and add a new text column called "demo2
-        $schema->table('mod_name_server_tracker', function($table) {
-            $table->text('demo2');
-        });
-      */
-    }
-    
+function name_server_tracker_upgrade($vars)
+{
+    // Version 1.1.0 contains security hardening and requires no schema migration.
 }
 
 /**
@@ -227,14 +216,21 @@ function name_server_tracker_upgrade($vars){
  *
  * @return string
  */
-function name_server_tracker_output($vars){
-    
-    // Dispatch and handle request here. What follows is a demonstration of one
-    // possible way of handling this using a very basic dispatcher implementation.
-
-    $action = isset($_REQUEST['action']) ? $_REQUEST['action'] : '';
-
+function name_server_tracker_output($vars)
+{
+    $actionSource = (isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) === 'POST')
+        ? $_POST : $_GET;
+    $action = isset($actionSource['action']) && is_string($actionSource['action'])
+        ? $actionSource['action'] : '';
     $dispatcher = new AdminDispatcher();
-    $response = $dispatcher->dispatch($action, $vars);
-    echo $response;
+
+    try {
+        echo $dispatcher->dispatch($action, $vars);
+    } catch (\Throwable $e) {
+        // Do not disclose exception details or request data in the admin interface.
+        if (function_exists('logActivity')) {
+            logActivity('Name Server Tracker: an administrative action failed.');
+        }
+        echo '<div class="errorbox"><strong>The requested operation could not be completed. Please check the WHMCS activity log.</strong></div>';
+    }
 }

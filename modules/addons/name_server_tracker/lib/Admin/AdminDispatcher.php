@@ -3,32 +3,22 @@
 namespace WHMCS\Module\Addon\NameServerTracker\Admin;
 
 /**
- * Sample Admin Area Dispatch Handler
+ * Restrict dispatch to the public actions explicitly supported by the module.
  */
-class AdminDispatcher {
-
-    /**
-     * Dispatch request.
-     *
-     * @param string $action
-     * @param array $parameters
-     *
-     * @return string
-     */
+class AdminDispatcher
+{
     public function dispatch($action, $parameters)
     {
-        if (!$action) {
-            // Default to index if no action specified
+        if (!is_string($action) || $action === '') {
             $action = 'index';
         }
 
-        $controller = new Controller();
-
-        // Verify requested action is valid and callable
-        if (is_callable(array($controller, $action))) {
-            return $controller->$action($parameters);
+        $allowedActions = array('index', 'create', 'delete');
+        if (!in_array($action, $allowedActions, true)) {
+            return '<p>Invalid action requested.</p>';
         }
 
-        return '<p>Invalid action requested. Please go back and try again.</p>';
+        $controller = new Controller();
+        return $controller->$action($parameters);
     }
 }

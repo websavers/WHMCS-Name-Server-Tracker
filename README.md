@@ -27,3 +27,14 @@ less than these.
 ## Tests ##
 
 None yet.
+
+
+## Security notes
+
+Version 1.1.0 hardens the admin output against stored and reflected XSS by
+HTML-escaping untrusted values in text and attribute contexts. Create and delete
+operations require POST and WHMCS admin CSRF validation. Dispatch is restricted
+to the supported actions, and custom entries are validated before insertion.
+Keep WHMCS and PHP updated to vendor-supported releases; this module cannot
+mitigate vulnerabilities in the WHMCS core, PHP runtime, web server, or other
+installed extensions.
